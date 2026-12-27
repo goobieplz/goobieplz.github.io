@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Shared recipe</title>
-<meta property="og:title" content="A recipe shared from Recipe Goblin">
-<meta property="og:description" content="Open this link in Recipe Goblin to save the recipe, or read it here.">
+<title>Shared from Goblin Life</title>
+<meta property="og:title" content="Shared from Goblin Life">
+<meta property="og:description" content="A recipe or a shopping list. Open this link in Goblin Life to keep it, or read it here.">
 <style>
   /* Goblin Kitchen (art/goblin-kitchen/ui-theme.png): parchment by day, the night sky after dark. */
-  :root { --bg: #f3e7cb; --fg: #3a2216; --muted: #6a4a32; --accent: #a0490e; --card: #f7e8c8; --line: #1a0d18; --edge: #d9c49a; }
+  :root { --bg: #f3e7cb; --fg: #3a2216; --muted: #6a4a32; --accent: #a0490e; --card: #f7e8c8; --line: #1a0d18; --edge: #d9c49a; --error: #b3261e; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0a1430; --fg: #f7e8c8; --muted: #b8c4dc; --accent: #f6be62; --card: #14294a; --line: #1a0d18; --edge: #0a1430; }
+    :root { --bg: #0a1430; --fg: #f7e8c8; --muted: #b8c4dc; --accent: #f6be62; --card: #14294a; --line: #1a0d18; --edge: #0a1430; --error: #ffb4ab; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -27,7 +27,12 @@
   button, a.button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 3px; border: 2px solid #1a0d18; background: #e8862f; color: #2a1208; box-shadow: inset 0 -4px 0 #b3561c; cursor: pointer; }
   a.button { display: inline-block; text-decoration: none; }
   .address { overflow-wrap: anywhere; }
-  .error { color: #b3261e; }
+  .error { color: var(--error); }
+  .list { list-style: none; padding: 0; }
+  .list li { margin: 0; }
+  .list label { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+  .list input { width: 24px; height: 24px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+  .list input:checked + span { color: var(--muted); text-decoration: line-through; }
   .photo { margin: -24px -16px 20px; aspect-ratio: 16 / 10; overflow: hidden; background: var(--card); border-radius: 0 0 6px 6px; }
   .photo img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter .5s ease, transform .5s ease; }
   .photo img.soft { filter: blur(5px); transform: scale(1.06); }
@@ -39,14 +44,17 @@
 </head>
 <body>
 <main>
-  <div id="app"><p>Opening the recipe…</p></div>
+  <div id="app"><p>Opening…</p></div>
 </main>
 <script>
   // Recipe links (blueprint 6.11): https://<host>/r#1.<data>, where <data> is the recipe JSON,
-  // zlib-compressed and base64url-encoded. It is decoded here, in the browser: the part after "#"
-  // never reaches the server. Everything is inserted as text, never as HTML.
+  // zlib-compressed and base64url-encoded; and shopping lists' (6.58), made the same: /r#l1.<data>.
+  // They're decoded here, in the browser: the part after "#" never reaches the server. Everything
+  // is inserted as text, never as HTML.
   const MAX_BYTES = 256 * 1024;
-  // The Recipe Goblin mascot: the pixel portrait from the app icon, written in by art/pixel_art.py.
+  // A shopping list's bounds, as the app has them (core: ListLinks).
+  const MOST_LINES = 500, LONGEST_LINE = 200, LONGEST_NAME = 60;
+  // Goblin Life's goblin: the pixel portrait from the app icon, written in by art/pixel_art.py.
   const GOBLIN = '<img class="goblin" src="data:image/png;base64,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" alt="">';
   const app = document.getElementById("app");
 
@@ -95,9 +103,12 @@
     return [h ? h + " hr" : "", r ? r + " min" : ""].filter(Boolean).join(" ");
   }
 
+  const isList = hash => hash.startsWith("#l");
+
+  // What a link carries: a recipe, or a shopping list ("l" before its number).
   async function decode(hash) {
-    const match = /^#(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash);
-    if (!match) throw new Error("This isn't a complete recipe link.");
+    const match = /^#l?(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash);
+    if (!match) throw new Error("The link isn't complete. Ask for it again.");
     if (match[1] !== "1") throw new Error("This link was made by a newer version of the app.");
     const b64 = match[2].replace(/-/g, "+").replace(/_/g, "/");
     const bin = atob(b64 + "===".slice((b64.length + 3) % 4));
@@ -109,15 +120,13 @@
       const { done, value } = await reader.read();
       if (done) break;
       total += value.length;
-      if (total > MAX_BYTES) throw new Error("This recipe link is too large to open.");
+      if (total > MAX_BYTES) throw new Error("This link is too large to open.");
       chunks.push(value);
     }
     const all = new Uint8Array(total);
     let offset = 0;
     for (const c of chunks) { all.set(c, offset); offset += c.length; }
-    const recipe = JSON.parse(new TextDecoder().decode(all));
-    if (typeof recipe.t !== "string" || !Array.isArray(recipe.i)) throw new Error("This recipe link isn't valid.");
-    return recipe;
+    return JSON.parse(new TextDecoder().decode(all));
   }
 
   function sections(list, ordered) {
@@ -133,15 +142,27 @@
     return frag;
   }
 
+  // The page a recipe is from. The app makes up an address for one that has none, on a host that can't
+  // exist (core: OwnRecipes); a copy's, or that of one pasted in, may name the page it was made from.
+  function pageOf(address) {
+    let url = safeHttpUrl(address);
+    for (let n = 0; url && n < 5; n++) {
+      const at = new URL(url);
+      if (!at.hostname.endsWith(".recipegoblin.invalid")) return url;
+      url = safeHttpUrl(at.searchParams.get("of"));
+    }
+    return null;
+  }
+
   function render(r) {
+    if (typeof r.t !== "string" || !Array.isArray(r.i)) throw new Error("There's no recipe in it that can be read.");
     document.title = r.t;
     app.replaceChildren();
     const pic = photo(r);
     if (pic) app.append(pic);
     app.append(el("h1", r.t));
-    // A recipe the sender wrote has a made-up source on a host that can't exist (core: OwnRecipes): no page to link to.
     const own = !!r.u && /^https:\/\/own\.recipegoblin\.invalid\//.test(r.u);
-    const source = own ? null : safeHttpUrl(r.u);
+    const source = pageOf(r.u);
     const site = source ? new URL(source).hostname.replace(/^www\./, "") : "";
     const meta = el("p", null, { class: "meta" });
     if (source) meta.append(el("a", site, { href: source, rel: "noopener noreferrer" }));
@@ -150,12 +171,12 @@
     app.append(meta);
     const extra = [r.y ? "Makes " + r.y : "", r.pm ? "Prep " + minutes(r.pm) : "", r.cm ? "Cook " + minutes(r.cm) : "", r.tm ? "Total " + minutes(r.tm) : ""].filter(Boolean);
     if (extra.length) app.append(el("p", extra.join(" · "), { class: "meta" }));
-    app.append(appCard());
+    app.append(appCard("save the recipe"));
 
     app.append(el("h2", "Ingredients"), sections(r.i, false));
     app.append(el("h2", "Steps"));
     if (r.st && r.st.length) app.append(sections(r.st, true));
-    else app.append(el("p", own ? "No steps written down yet." : "The steps weren't in the original page's recipe data. See the original page.", { class: "meta" }));
+    else app.append(el("p", source ? "The steps weren't in the original page's recipe data. See the original page." : "No steps written down yet.", { class: "meta" }));
     if (source) {
       const p = el("p", "Original recipe: ");
       p.append(el("a", source, { href: source, rel: "noopener noreferrer" }));
@@ -163,12 +184,54 @@
     }
   }
 
-  // How to save it in the app: this page's own link, pasted in.
-  function appCard() {
+  // A shopping list: {n: its name, x: [{t: a line, k: checked off}]}. Its lines can be checked off here
+  // as well, for whoever does the shopping without the app.
+  function renderList(list) {
+    const short = (words, most) => typeof words === "string" ? words.replace(/\s+/g, " ").trim().slice(0, most) : "";
+    const lines = (Array.isArray(list.x) ? list.x : []).map(x => ({ text: short(x && x.t, LONGEST_LINE), done: !!(x && x.k) }))
+      .filter(line => line.text).slice(0, MOST_LINES);
+    if (!lines.length) throw new Error("There's nothing on it that can be read.");
+    const done = checked.of(location.hash) || new Set(lines.flatMap((line, i) => line.done ? [i] : []));
+    const name = short(list.n, LONGEST_NAME) || "Shopping list";
+    document.title = name;
+    const left = el("p", null, { class: "meta", role: "status" });
+    const count = () => { left.textContent = done.size < lines.length ? lines.length - done.size + " to buy" : "All done"; };
+    const rows = el("ul", null, { class: "list" });
+    lines.forEach((line, i) => {
+      const label = el("label"), box = el("input", null, { type: "checkbox" }), row = el("li");
+      box.checked = done.has(i);
+      box.addEventListener("change", () => {
+        if (box.checked) done.add(i); else done.delete(i);
+        checked.keep(location.hash, done);
+        count();
+      });
+      label.append(box, el("span", line.text));
+      row.append(label);
+      rows.append(row);
+    });
+    count();
+    app.replaceChildren(el("h1", name), left, rows, appCard("keep the list"));
+  }
+
+  // What's checked off on the list that was open last, in this browser alone: a phone may close the page between two aisles.
+  const checked = {
+    of(link) {
+      try {
+        const kept = JSON.parse(localStorage.getItem("checked"));
+        return kept && kept.link === link && Array.isArray(kept.lines) ? new Set(kept.lines) : null;
+      } catch { return null; }
+    },
+    keep(link, lines) {
+      try { localStorage.setItem("checked", JSON.stringify({ link, lines: [...lines] })); } catch { /* it isn't let: then it's for as long as the page is open */ }
+    },
+  };
+
+  // How to have it in the app, [to] save it say: this page's own link, pasted in.
+  function appCard(to) {
     const card = el("div", null, { class: "card app" });
     card.insertAdjacentHTML("afterbegin", GOBLIN); // the app's own artwork, never anything from the link
     const side = el("div");
-    side.append(el("p", "Have Recipe Goblin? Copy this page's link, then tap Paste link in the app to save the recipe."));
+    side.append(el("p", "Have Goblin Life? Copy this page's link, then tap Paste link in the app to " + to + "."));
     const copy = el("button", "Copy link");
     copy.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(location.href); copy.textContent = "Copied"; } catch { copy.textContent = "Copy the address bar instead"; }
@@ -194,20 +257,23 @@
     address.append(el("a", url, { href: url, rel: "noopener noreferrer" }));
     const open = el("p");
     open.append(el("a", "Open the recipe", { href: url, rel: "noopener noreferrer", class: "button" }));
-    app.replaceChildren(el("h1", "A recipe from " + site), address, open, appCard());
+    app.replaceChildren(el("h1", "A recipe from " + site), address, open, appCard("save the recipe"));
   }
 
   (async () => {
     const page = pageAddress(location.hash);
     if (page) return renderPage(page);
     if (!("DecompressionStream" in window)) {
-      app.replaceChildren(el("p", "This browser is too old to open recipe links. Open the link in Recipe Goblin instead.", { class: "error" }));
+      app.replaceChildren(el("p", "This browser is too old to open this link. Open it in Goblin Life instead.", { class: "error" }));
       return;
     }
     try {
-      render(await decode(location.hash));
+      const carried = await decode(location.hash);
+      if (isList(location.hash)) renderList(carried); else render(carried);
     } catch (e) {
-      app.replaceChildren(el("h1", "Couldn't open this recipe link"), el("p", e && e.message ? e.message : "The link is damaged.", { class: "error" }));
+      // (The browser's own words for what's wrong with it are no use to anyone.)
+      const why = e && e.constructor === Error ? e.message : "The link is damaged. Ask for it again.";
+      app.replaceChildren(el("h1", "Couldn't open this " + (isList(location.hash) ? "list" : "recipe") + " link"), el("p", why, { class: "error" }));
     }
   })();
 </script>
